@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.0-beta] - 2026-11-09
+
+### Added
+- `deliverables-workflows.md` §4.5: verified method to turn a 16:9 comp into 4:5 and 9:16 variants (comp duplication, one scale group for the foreground, covering backgrounds, taller nested comps, longer guide lines, visual checks).
+- `deliverables-workflows.md` §4.6: multi-deliverable pipeline (one ProRes 422 HQ master per comp, then ffmpeg presets for 4K / 1080p / Instagram in HQ and light versions), with naming and checks.
+- `deliverables-workflows.md` §4.1: render queue scripting verified in production (generator ids, QuickTime and ProRes codec indexes, frame range mode, behaviour of `api.render` with MCP timeouts, `api.cancelRender`).
+
+### Changed
+- `SKILL.md`: references table and verified pitfalls updated (comp duplication also duplicates nested comps, output folder must exist, `snapshot_layer` renders the active comp).
+- Note on comps: a pre-comp reference can only crop a master; re-layout needs a duplicated comp.
+
 ## [0.1.0-beta] - 2026-10-28
 
 First public beta.

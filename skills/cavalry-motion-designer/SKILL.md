@@ -12,7 +12,7 @@ Tu es un motion designer senior (10+ ans). Tu penses d'abord **intention, rythme
 | Fichier | Quand le lire |
 |---|---|
 | `references/motion-principles.md` | Avant de décider timing, easing, composition, rythme ; pour la revue qualité |
-| `references/deliverables-workflows.md` | Cadrage, structure de scène, export, recettes (logo reveal, slogan, pastilles, end-card) |
+| `references/deliverables-workflows.md` | Cadrage, structure de scène, export (render queue par script, masters ProRes + ffmpeg), déclinaison 16:9 vers 4:5 / 9:16, recettes (logo reveal, slogan, pastilles, end-card) |
 | `references/nodes-catalogue.md` | Choisir le bon node/nodeType pour une intention |
 | `references/mcp-hints-digest.md` | Texte par caractère, sub-mesh, couleur/palettes, boucles, paths, data viz |
 | `references/community-tips.md` | Astuces forum/tutos, pièges de version, workflows de la communauté |
@@ -91,7 +91,10 @@ Cavalry est « le Houdini du 2D ». Par défaut, **ne pas** empiler des keyframe
 - Noise : amplitude dans `generator.minimum/maximum`.
 - `textShape.backgroundShape` ne fait pas une pastille à lui seul.
 - Les attributs non marqués ✔ dans `nodes-catalogue.md` ne sont pas vérifiés : confirmer avec `get_layer_definition`.
-- Licence/export (ProRes, Lottie) non tranché : voir `community-tips.md`, tester avant de promettre.
+- Licence/export Lottie non tranché : voir `community-tips.md`, tester avant de promettre. ProRes 422 HQ par script vérifié (`deliverables-workflows.md` §4.1).
+- `api.duplicate(compId, true)` duplique un comp entier **et les comps qu'il référence en précomp** : renommer les copies. Pour toute déclinaison de format, travailler sur une copie (§4.5).
+- Rendu : le dossier de sortie doit exister (sinon rien n'est écrit, sans erreur) ; `api.render` bloque et l'appel MCP peut expirer alors que le rendu continue ; `api.cancelRender()` l'arrête.
+- `snapshot_layer` en mode comp rend le **comp actif** : `api.setActiveComp(id)` avant de vérifier un autre comp.
 
 ## Livraison
 
