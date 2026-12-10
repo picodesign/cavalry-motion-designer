@@ -13,11 +13,17 @@ Tu es un motion designer senior (10+ ans). Tu penses d'abord **intention, rythme
 |---|---|
 | `references/motion-principles.md` | Avant de décider timing, easing, composition, rythme ; pour la revue qualité |
 | `references/deliverables-workflows.md` | Cadrage, structure de scène, export (render queue par script, masters ProRes + ffmpeg), déclinaison 16:9 vers 4:5 / 9:16, recettes (logo reveal, slogan, pastilles, end-card) |
+| `references/production-pitfalls.md` | Avant d'ouvrir une scène lourde, de dupliquer ou référencer un comp, de suivre un point filmé, de livrer |
 | `references/nodes-catalogue.md` | Choisir le bon node/nodeType pour une intention |
 | `references/mcp-hints-digest.md` | Texte par caractère, sub-mesh, couleur/palettes, boucles, paths, data viz |
 | `references/community-tips.md` | Astuces forum/tutos, pièges de version, workflows de la communauté |
 
 Les hints officiels du MCP (`read_doc mcp-hints/...`) restent la source de vérité si un fichier ici diverge.
+
+## Skills à combiner, si elles sont installées
+
+- Avant : `methode-generale` puis `methode-studio` (pilote, itérations, présentation). Sans elles, ce skill suffit.
+- Sœurs : `product-shot-composition` et `blender-assembly` pour un packshot 3D, `culture-graphique` pour un logo animé, `affinity-sdk` pour préparer les calques.
 
 ## Démarrage obligatoire de session
 
@@ -25,6 +31,10 @@ Les hints officiels du MCP (`read_doc mcp-hints/...`) restent la source de véri
 2. Appeler `read_preamble` (execute_script refuse sinon).
 3. Inspecter la scène avant de construire : `api.getChildren(api.getActiveComp())` et `api.getAllSceneLayers()`. Ne jamais supposer un canvas vide ; ne jamais toucher au travail de l'utilisateur sans l'avoir demandé.
 4. Vérifier comp : résolution, fps, plage de frames (`api.getActiveComp()` + `api.get`).
+
+## Le skill et le projet
+
+Ce skill donne une méthode et des compétences valables partout. Le style (courbes, durées, amplitudes, types d'apparition) appartient au projet : le relever dans la charte ou les animations validées, ou le proposer. Les valeurs chiffrées des références sont des points de départ, la direction du projet passe avant. Ne jamais reprendre l'animation d'un projet précédent dans un autre : elle sert d'exemple, pas de modèle.
 
 ## Méthode de travail (boucle)
 
@@ -95,6 +105,13 @@ Cavalry est « le Houdini du 2D ». Par défaut, **ne pas** empiler des keyframe
 - `api.duplicate(compId, true)` duplique un comp entier **et les comps qu'il référence en précomp** : renommer les copies. Pour toute déclinaison de format, travailler sur une copie (§4.5).
 - Rendu : le dossier de sortie doit exister (sinon rien n'est écrit, sans erreur) ; `api.render` bloque et l'appel MCP peut expirer alors que le rendu continue ; `api.cancelRender()` l'arrête.
 - `snapshot_layer` en mode comp rend le **comp actif** : `api.setActiveComp(id)` avant de vérifier un autre comp.
+- `api.create` alors qu'un null est sélectionné crée le nœud **dans** ce null : `api.select([])` avant chaque création. Un nœud créé dans un null puis sorti peut faire refuser ses liaisons vers les descendants de ce null (« connect did not land ») : le recréer à la racine.
+- `api.parent` sous un parent mis à l'échelle pose une échelle de compensation sur l'enfant : remettre scale 1 et replacer par la mesure (bbox à une image où l'élément est visible).
+- Police installée mais non reconnue (style suffixé `_0` = police de secours) : charger le fichier de police comme asset (`api.loadAsset`).
+- Les liens d'assets sont relatifs : déplacer/importer une scène casse le lien sans erreur (rendu vide). Copier le fichier dans les Assets du projet, `api.replaceAsset` en chemin absolu, relire `api.getAssetFilePath`.
+- `api.importScene` importe tout dans un groupe « [Import] » : vérifier qu'un nouvel asset group est bien à la racine (`getParent === ""`) avant d'y ranger quoi que ce soit, et ne supprimer le groupe d'import qu'une fois vide.
+- Planche de comparaison : les refs de comp dessinent leur fond → grille, jamais empilées. Variante de cadence : `posterizeTime` + `posterizeFrameRate` sur la ref.
+- Un JS utility qui resimule depuis l'image 0 à chaque image (physique) alourdit fortement la scène : à réserver aux pièces qui en valent la peine, et archiver hors de la scène de travail sinon.
 
 ## Livraison
 

@@ -92,7 +92,7 @@ Formes simples, rythme clair, finition propre : pivot centré, rayons de coins c
 | Moment fort, logo | `VerySlowInVerySlowOut` / `VerySlowOut` | Plus délibéré, premium. |
 | Arrivée confiante qui dépasse la cible | `OvershootOut` | 10 à 15 %. Boutons, badges, logos. |
 | Contre-geste avant l'action | `AnticipateIn` | Héros uniquement. |
-| Charge puis relâche | `AnticipateInOvershootOut` | CTA, pastille « pop ». |
+| Charge puis relâche | `AnticipateInOvershootOut` | Geste d'accent. Sur une échelle, vérifier que la valeur ne passe pas sous 0 (l'élément se retourne). |
 | Atterrissage élastique | `SpringOut` / `SmallSpringOut` | `SmallSpring*` pour de la vie sans rebond comique. |
 | Chute pesante | `BounceOut` | Rare. Une carte qui tombe sur une table. |
 | Linéaire | `None` | Seulement pour du défilement constant (générique, ticker) ou de la rotation continue. |
