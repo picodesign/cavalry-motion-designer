@@ -43,7 +43,7 @@ Master (comp)
   Halo, Respiration        oscillator / noise (action secondaire)
 ```
 
-- **Comps** : un comp « Master » par format ; déclinaisons = autres comps qui réutilisent le master via `api.createCompReference(compId)` (précomp). Un comp par livrable de rendu pour stabiliser la file de rendu.
+- **Comps** : un comp « Master » par format ; déclinaisons = autres comps qui réutilisent le master via `api.createCompReference(compId)` (précomp). Un comp par livrable de rendu pour stabiliser la file de rendu. Limite : une précomp ne permet que de recadrer le master entier. Dès qu'il faut **remettre en page** (logo plus petit, fond qui couvre un format vertical), dupliquer le comp : voir §4.5.
 - **Groupes** : un `group` par bloc fonctionnel (LOGO, CARTE, PASTILLES). Après regroupement, `api.centrePivot(id, true)` si on anime l'échelle ou la rotation.
 - **Nulls de contrôle** : `CTRL_*` est la racine (`api.parent(groupe, ctrl)`). Déplacer / échelonner le null repositionne tout. Les paramètres exposés sont les nœuds `P_*` (valeurs, retards) rangés à côté ; les noter dans `notes` du null si besoin.
 - **Palette de scène** : toutes les couleurs partagées sont des swatches (`addSceneSwatch`) connectés par `api.connect(pal, "array." + i, id, "material.materialColor")` (remplissage) ou `"stroke.strokeColor"` (contour). Convention : Fond, Surface, Texte, Accent (+ Accent2).
@@ -93,6 +93,27 @@ api.render(rq);                // rendu au premier plan
 ```
 Toujours lister les attributs de l'item (`getAttributes`) avant de les régler : les identifiants dépendent du format choisi. Demander confirmation à l'utilisateur avant d'écrire des fichiers (chemin de sortie) et avant un rendu long.
 
+**Vérifié en production (Cavalry 2.x, MCP) :**
+```js
+const it = api.addRenderQueueItem(compId);          // générateur par défaut : "renderMP4"
+api.setGenerator(it, "generator", "renderQuicktime"); // change le format
+api.set(it, {
+  "generator.codec": 2,            // QuickTime : 0 Motion JPEG, 1 Uncompressed 422, 2 ProRes
+  "generator.proResCodec": 0,      // 0 422 HQ, 1 422, 2 422 LT, 3 Proxy, 4 4444, 5 4444 XQ
+  "generator.exportAudio": false,
+  fileName: "PROJET_V1_16x9_MASTER", filePath: dossier,
+  frameRangeMode: 1,               // 1 = plage de lecture du comp (playbackStart/End)
+  renderQuality: 0, resolutionScale: 100
+});
+api.rename(it, "MASTER ProRes - V1 16x9");
+```
+- Lire les choix d'un menu avec `api.getDropdownNiceName(it, "generator.proResCodec", i)` plutôt que de deviner. `api.getCurrentGeneratorType(it, "generator")` donne le format actif. Un nom de générateur inconnu est ignoré sans erreur (le format reste `renderMP4`) : relire le type après `setGenerator`.
+- MP4 : `generator.mp4Quality`, `generator.mp4Bitrate`, `generator.exportAudio`.
+- **Le dossier de sortie doit exister.** Sinon `api.render` / `api.backgroundRender` ne produisent rien et ne signalent aucune erreur. `api.filePathExists(dossier)` pour vérifier. Il n'y a pas de fonction pour créer un dossier dans l'API : le créer côté système avant le rendu.
+- **`api.render` est bloquant.** L'appel MCP rend la main au bout de 2 minutes (tâche en arrière-plan), puis peut expirer (`Request timed out`) sur un long rendu, mais **le rendu continue dans Cavalry**. Juger l'avancement par la taille du fichier de sortie, pas par le retour de l'appel. `api.cancelRender()` arrête un rendu en cours. Pendant un rendu, Cavalry est occupé : prévenir l'utilisateur.
+- Mesure : 250 images en 2160x2700 ProRes 422 HQ prennent environ 13 s ; un 4K 60 i/s de 38 s (2 301 images) produit un master d'environ 7 Go.
+- Les items de file de rendu sont enregistrés dans la scène : supprimer ceux qu'on a créés une fois l'export fini (`api.deleteLayer(itemId)`) s'ils pointent vers un dossier temporaire.
+
 ### 4.2 Formats (Render Manager)
 
 | Format | Type | Alpha | Audio | Usage |
@@ -126,6 +147,44 @@ Réglages utiles : `Resolution Scale` (0,5 pour un essai), `Frame Range Mode` (c
 Non supportés : tous les **filtres** (flous, niveaux…), shaders Noise / SkSL / Color / Shape-to-Shader, dégradés **conique / sweep**, `Stroke > Dash Pattern`, `Transform > Skew`, **opacité de forme** (utiliser `Fill > Alpha` / `Stroke > Alpha`), courbes d'animation en boucle, **track mattes** (utiliser un masque d'écrêtage). Le **texte** est exporté en formes (non éditable). Les images sont référencées dans un dossier `images`, pas incorporées ; pas de séquences d'images. Les déformeurs, magic easing sur chemins, duplicators et rig controls fonctionnent mais produisent des fichiers lourds (« baking »). Réglage : attribut `Lottie Baking` (`forceLottieBake` : 0 auto, 1 maillage animé, 2 maillage + matériaux, 3 nuclear, 4 fixe).
 
 Conséquence sur nos recettes : le halo flou (`featherAmount`) et l'opacité de forme ne survivent pas à l'export Lottie. Si Lottie est le livrable principal, l'annoncer et utiliser `Fill > Alpha`, pas de flou.
+
+### 4.5 Décliner un comp 16:9 en 4:5 et 9:16 (réseaux sociaux)
+
+Un recadrage centré d'un 16:9 coupe presque toujours le logo ou le texte : un 4:5 de même hauteur ne garde que 45 % de la largeur, un 9:16 que 32 %. Mesurer d'abord la largeur du premier plan (`getBoundingBox`) pour le montrer à l'utilisateur, puis lui proposer : vraie déclinaison (recommandé), recadrage simple, ou 16:9 dans un cadre de couleur.
+
+**Méthode vérifiée (vraie déclinaison, sans toucher au 16:9) :**
+1. **Dupliquer le comp** : `api.duplicate(compId, true)` fonctionne sur un `compNode` et renvoie un nouveau comp indépendant. Les comps **référencés en précomp sont dupliqués aussi** (« … 1 », « … 2 ») : les renommer tout de suite avec le suffixe du format. Les filtres et shaders du comp sont reconnectés aux copies, pas aux originaux (vérifier avec `api.getInConnection`).
+2. **Résolution du master** : `api.set(dup, { resolution: [2160, 2700] })` (4:5) ou `[2160, 3840]` (9:16). Ces tailles restent sous la limite MP4 et donnent 1080 de large à 50 %.
+3. **Premier plan** : créer un groupe « Mise en page IG (échelle premier plan) » à l'origine (`api.create("group", …)`, `api.parent(g, comp)`), y parenter logo, texte et précomps de premier plan, puis **une seule échelle** sur le groupe (0,75 à 0,8 quand le logo occupe environ 55 % d'un 16:9). C'est le seul réglage à retoucher ensuite.
+4. **Fonds** : les rectangles plein cadre passent à `generator.dimensions = [W + 60, H + 60]` ; un rectangle à shader image *Fit Cover* à `[W + 40, H + 2 × fond perdu]` ; une vidéo ou image (`footageShape`) voit son échelle multipliée par `H / hauteur d'origine`. Les objets très grands (dégradé plein écran déjà surdimensionné) n'ont rien à changer.
+5. **Précomps mises à l'échelle** : une précomp affiche son fond et ses éléments seulement dans **sa** résolution. Une fois réduite par le groupe, elle laisse des bandes en haut et en bas. Agrandir la hauteur de la **copie** de la précomp : `hauteur ≥ H / échelle` (ex. 3840x3600 pour un 4:5 à 0,77, 3840x5100 pour un 9:16).
+6. **Lignes et guides** : une ligne de longueur fixe (`basicLine.generator.length`) dupliquée en grille ne couvre plus la hauteur : l'allonger (`≥ 2 × (H / 2) / échelle`).
+7. **Vérifier** : `api.setActiveComp(dup)` puis `snapshot_layer` (mode comp) à chaque temps fort (intro, transition, hold, fin). Chercher : bandes vides en haut et en bas, texte qui touche les bords, guides tronqués. Zones de sécurité des stories : environ 250 px en haut et 340 px en bas sur 1920.
+
+### 4.6 Livrables multiples : masters ProRes puis ffmpeg
+
+Pour sortir beaucoup de variantes (4K, 1080p, HQ, light, plusieurs formats), ne pas multiplier les items de rendu Cavalry : **un master ProRes 422 HQ par comp**, puis toutes les variantes avec ffmpeg (plus rapide, homogène, relançable). L'utilisateur peut aussi exporter lui-même les masters depuis Cavalry et confier seulement les conversions.
+
+```bash
+# $1 entrée, $2 sortie, $3 LxH, $4 i/s, $5 crf, $6 maxrate, $7 bufsize
+ffmpeg -v error -y -i "$1" -an \
+  -vf "scale=${3/x/:}:flags=lanczos,fps=$4,format=yuv420p" \
+  -c:v libx264 -preset slow -profile:v high -crf $5 -maxrate $6 -bufsize $7 \
+  -g $(( $4 * 2 )) -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
+  -movflags +faststart "$2"
+```
+
+| Livrable | Taille | i/s | CRF | Plafond |
+|---|---|---|---|---|
+| 16:9 4K HQ / light | 3840x2160 | 60 / 30 | 14 / 24 | 50M / 12M |
+| 16:9 1080p HQ / light | 1920x1080 | 60 / 30 | 15 / 24 | 20M / 5M |
+| 4:5 HQ (master) / 1080 HQ / light | 2160x2700, 1080x1350 | 60, 60 / 30 | 14, 15 / 24 | 45M, 18M / 5M |
+| 9:16 HQ (master) / 1080 HQ / light | 2160x3840, 1080x1920 | 60, 60 / 30 | 14, 15 / 24 | 50M, 20M / 6M |
+
+- Écrire dans un fichier `.tmp.mp4` puis le renommer : un encodage interrompu ne laisse pas un faux livrable.
+- Contrôler chaque sortie avec `ffprobe` (taille, cadence, durée) et une planche d'images (`-vf "fps=4/durée,scale=240:-1,tile=4x1"`).
+- Ranger par format (`16x9/`, `Instagram post 4x5/`, `Instagram story 9x16/`) avec des noms explicites (`PROJET_V1-Nom_4x5_1080x1350_light.mp4`).
+- Masters dans un dossier temporaire `cavalry-mcp-…` (plusieurs dizaines de Go), supprimés avec `cleanup_workspace` une fois les livrables vérifiés et avec l'accord de l'utilisateur.
 
 ---
 
